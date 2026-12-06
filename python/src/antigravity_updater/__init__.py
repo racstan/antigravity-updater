@@ -1,6 +1,6 @@
 """Runs antigravity-updater from Python (Linux only).
 
-antigravity-updater is written in TypeScript. This package carries the same built antigravity-updater that is on
+antigravity-updater is written in JavaScript for Node. This package carries the same antigravity-updater that is on
 npm (in app/) and runs it with the Node that the nodejs-wheel-binaries package installs, so nobody
 needs Node installed for `uvx antigravity-updater` or `pip install antigravity-updater` to work. Every
 argument is passed through: `--check`, `--help` and the rest work as with npm.
