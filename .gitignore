@@ -1,5 +1,11 @@
 node_modules/
-package-lock.json
 *.tgz
 *.log
 .DS_Store
+
+# Made by npm run build:python
+python/src/antigravity_updater/app/
+python/src/antigravity_updater/_version.py
+python/LICENSE
+python/dist/
+__pycache__/
