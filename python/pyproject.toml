@@ -1,0 +1,49 @@
+# The Python package of antigravity-updater: the same updater as on npm, run with Node from the
+# nodejs-wheel-binaries package, so `uvx antigravity-updater` works with no Node installed.
+# Build it with `npm run build:python` from the repository's folder, never from here directly:
+# that script puts the updater in src/antigravity_updater/app and writes the version.
+[build-system]
+requires = ["hatchling>=1.27"]
+build-backend = "hatchling.build"
+
+[project]
+name = "antigravity-updater"
+dynamic = ["version"]
+description = "Interactive auto-updater for Google Antigravity IDE and the agy CLI on Linux."
+readme = "README.md"
+license = "PolyForm-Noncommercial-1.0.0"
+license-files = ["LICENSE"]
+authors = [{ name = "Rachit Asthana" }]
+requires-python = ">=3.9"
+dependencies = ["nodejs-wheel-binaries>=22"]
+keywords = ["antigravity", "google", "updater", "agy", "cli", "ide", "linux"]
+classifiers = [
+  "Development Status :: 4 - Beta",
+  "Environment :: Console",
+  "Intended Audience :: Developers",
+  "Operating System :: POSIX :: Linux",
+  "Programming Language :: Python :: 3",
+  "Topic :: Software Development",
+]
+
+[project.urls]
+Homepage = "https://github.com/racstan/antigravity-updater#readme"
+Source = "https://github.com/racstan/antigravity-updater"
+Issues = "https://github.com/racstan/antigravity-updater/issues"
+Documentation = "https://github.com/racstan/antigravity-updater#readme"
+
+[project.scripts]
+antigravity-updater = "antigravity_updater:main"
+agy-update = "antigravity_updater:main"
+
+[tool.hatch.version]
+path = "src/antigravity_updater/_version.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/antigravity_updater"]
+# app/ and _version.py are made by the build script and kept out of git, so name them here.
+artifacts = ["src/antigravity_updater/app/**", "src/antigravity_updater/_version.py"]
+
+[tool.hatch.build.targets.sdist]
+include = ["src/antigravity_updater", "README.md", "LICENSE"]
+artifacts = ["src/antigravity_updater/app/**", "src/antigravity_updater/_version.py"]

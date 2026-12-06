@@ -1,0 +1,102 @@
+# Publishes a release when a version tag (v1.0.4) is pushed: to npm through npm's trusted publishing
+# (no token or one-time code; npm trusts this workflow file) and to PyPI through PyPI's trusted
+# publishing (no token either). Each step skips itself if that version is already published, so a run
+# can be repeated safely. "Run workflow" on the Actions tab publishes the version in package.json.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  npm:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # trusted publishing on npm
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          registry-url: https://registry.npmjs.org
+          cache: npm
+      # Trusted publishing needs npm 11.5.1 or later; Node 22 ships npm 10.
+      - run: npm install -g npm@11.21.1
+
+      - name: Check the versions agree
+        id: version
+        run: |
+          version=$(node -p "require('./package.json').version")
+          shown=$(sed -n "s/^const PKG_VERSION = '\(.*\)';$/\1/p" bin/cli.js)
+          if [ "$shown" != "$version" ]; then
+            echo "::error::bin/cli.js says $shown but package.json says $version"; exit 1
+          fi
+          if [ "$GITHUB_REF_TYPE" = "tag" ] && [ "$GITHUB_REF_NAME" != "v$version" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version $version"; exit 1
+          fi
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+
+      - run: npm ci
+      - name: Smoke test
+        run: node bin/cli.js --version && node bin/cli.js --help
+
+      - name: Publish to npm
+        run: |
+          if npm view "antigravity-updater@${{ steps.version.outputs.version }}" version >/dev/null 2>&1; then
+            echo "antigravity-updater ${{ steps.version.outputs.version }} is already on npm."
+          else
+            npm publish --access public
+          fi
+
+  # The Python package (python/): the same updater, run with Node from nodejs-wheel-binaries, so
+  # `uvx antigravity-updater` needs no Node. PyPI trusts this workflow file (a trusted publisher set up on
+  # pypi.org for racstan/antigravity-updater, release.yml), so no token is stored. If that is not set up
+  # yet, the job warns and the release carries on; set it up and re-run the workflow.
+  pypi:
+    needs: npm
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write # PyPI trusted publishing
+    env:
+      VERSION: ${{ needs.npm.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Already on PyPI?
+        id: published
+        run: |
+          if [ "$(curl -s -o /dev/null -w '%{http_code}' "https://pypi.org/pypi/antigravity-updater/$VERSION/json")" = "200" ]; then
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+            echo "antigravity-updater $VERSION is already on PyPI: skipping PyPI."
+          fi
+      - if: steps.published.outputs.skip != 'true'
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - if: steps.published.outputs.skip != 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+      - name: Build the Python package
+        if: steps.published.outputs.skip != 'true'
+        run: |
+          npm run build:python
+          python -m pip install --quiet build==1.3.0
+          python -m build python
+      - name: Publish to PyPI
+        id: publish
+        if: steps.published.outputs.skip != 'true'
+        continue-on-error: true # a missing PyPI publisher must not fail the release
+        uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: python/dist/
+      - name: PyPI was skipped
+        if: steps.publish.outcome == 'failure'
+        run: echo "::warning::Publishing to PyPI failed. If this is the first release, add a pending publisher on pypi.org (project antigravity-updater, owner racstan, repository antigravity-updater, workflow release.yml) and re-run this workflow."

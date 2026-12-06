@@ -40,6 +40,13 @@ npm install -g antigravity-updater
 antigravity-updater     # or the short alias: agy-update
 ```
 
+No Node.js? Use the Python package, which brings its own (still Linux only):
+
+```bash
+uvx antigravity-updater
+# or: pipx install antigravity-updater
+```
+
 ## How it works
 
 1. **Finds your installs.** Looks in the usual places (`~/Applications/antigravity-ide`, `~/.local/lib`, `/opt` and others) and at running processes. Installed somewhere else? Type the path.
